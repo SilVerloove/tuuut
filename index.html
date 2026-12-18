@@ -122,6 +122,25 @@ body.drag #lib{outline:3px dashed var(--brass-fill);outline-offset:-8px}
 .sethead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
 .sethead .sht{flex:1;min-width:0}
 .sethead h2{margin:0;font-family:var(--display);font-size:24px}
+.nrpad{display:flex;flex-direction:column;gap:8px}
+.nrshow{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:700;font-size:15px;overflow:hidden}
+.nrshow b{font-family:var(--display);font-size:34px;line-height:1;min-width:2.2ch;font-variant-numeric:tabular-nums;color:var(--hot)}
+.nrshow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrkeys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.nrkeys button{min-height:48px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;padding:0}
+.nrkeys button[data-k="go"]{background:var(--brass-fill);color:#111;border-color:var(--brass-fill);font-size:15px}
+.pop .nrpad{position:sticky;top:-16px;z-index:1;background:#1B1D21;margin:-16px -16px 0;padding:16px 16px 10px;border-bottom:1px solid var(--chrome-line);color:var(--chrome-ink)}
+.pop .nrkeys button{border-color:var(--chrome-line)}
+#libNr{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 24px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:2px solid var(--ink);border-radius:16px;padding:12px 14px 14px;box-shadow:4px 4px 0 var(--shadow)}
+#libNr .nrx{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:22px}
+#libNr .nrkeys button{border-color:var(--line)}
+@keyframes nrpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,54,.0)}50%{box-shadow:0 0 0 10px rgba(255,90,54,.45)}}
+.parts button.hit{background:var(--hot)!important;color:#fff!important;border-color:var(--hot)!important;animation:nrpulse .7s ease-in-out 3}
+.parts button.hit em{color:#fff!important}
+.card.hit .thumb{outline:6px solid var(--hot);outline-offset:4px;animation:nrpulse .7s ease-in-out 3}
+.card.hit .badge{transform:scale(2.2);transform-origin:top left;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.badge{transition:transform .15s}
+@media (prefers-reduced-motion: reduce){.parts button.hit,.card.hit .thumb{animation:none}}
 .sethead .meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:4px}
 .set .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
 
@@ -475,6 +494,7 @@ body.reading .tk,body.reading .tk-pill{bottom:calc(76px + env(safe-area-inset-bo
   </div>
 
   <div class="pop setpop" id="setpop" hidden>
+    <div class="nrpad" id="setNr"></div>
     <h3 id="setpopT">Programma</h3>
     <div class="parts" id="setList"></div>
   </div>
@@ -1507,6 +1527,7 @@ function drawLib(){
     $$(".card", v).forEach(c => { const s = S.scores[c.dataset.id]; if(s) ensureThumb(s, $("img", c)); });
   } else {
     if(S.openSet && !S.setlists[S.openSet]){ S.openSet = null; ls("openSet", null); }
+    if(!S.openSet) libNrToggle(false);
     if(S.openSet){ v.innerHTML = setFolder(S.setlists[S.openSet]); $$(".card", v).forEach(c => { const s = S.scores[c.dataset.id]; if(s) ensureThumb(s, $("img", c)); }); return; }
     let sets = Object.values(S.setlists).filter(l => S.filter === "all" || l.orchestra === S.filter);
     sets.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.name.localeCompare(b.name));
@@ -1531,10 +1552,54 @@ const MUTES = ["Straight","Cup","Harmon","Plunger","Bucket","Solotone","Pixie","
 function mutesOf(s){ return (s && s.mutes || []).filter(Boolean); }
 function setMutes(items){ const seen = []; items.forEach(id => mutesOf(S.scores[id]).forEach(m => { if(!seen.some(x => x.toLowerCase() === m.toLowerCase())) seen.push(m); })); return seen.sort((a, b) => { const ia = MUTES.indexOf(a), ib = MUTES.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); }); }
 function muteTag(ms, lbl){ return ms.length ? '<span class="mute">' + ICON.mute + (lbl ? "<b>" + lbl + "</b> " : "") + esc(ms.join(", ")) + "</span>" : ""; }
+/* Nummer kiezen: de dirigent noemt een nummer -> dat stuk licht op */
+const NR = { buf:"", t:0 };
+function nrPadHtml(close){ return '<div class="nrshow"><b data-nrn>–</b><span data-nrt>Tik het nummer dat de dirigent noemt</span></div><div class="nrkeys">' +
+  ["1","2","3","4","5","bs","6","7","8","9","0","go"].map(k => '<button type="button" data-k="' + k + '"' + (k === "bs" ? ' aria-label="Wissen">⌫' : k === "go" ? ' aria-label="Openen">Open' : ">" + k) + "</button>").join("") + "</div>" + (close ? '<button class="nrx" type="button" data-k="x" aria-label="Sluiten">×</button>' : ""); }
+function nrKey(k, count){
+  const now = Date.now();
+  if(/^\d$/.test(k)){
+    if(now - NR.t > 2500) NR.buf = "";
+    NR.buf = (NR.buf + k).replace(/^0+/, "");
+    if(+NR.buf > count) NR.buf = k === "0" ? "" : k;
+  } else if(k === "bs") NR.buf = NR.buf.slice(0, -1);
+  NR.t = now;
+  const n = +NR.buf; return n >= 1 && n <= count ? n : 0;
+}
+function nrShow(pad, n, title){ $("[data-nrn]", pad).textContent = NR.buf || "–"; $("[data-nrt]", pad).textContent = n ? title : NR.buf ? "Geen stuk met nummer " + NR.buf : "Tik het nummer dat de dirigent noemt"; }
+function nrLight(els, n){
+  let hit = null;
+  els.forEach(el => { const on = n > 0 && +el.dataset.nr === n; el.classList.remove("hit"); if(on) hit = el; });
+  if(hit){ void hit.offsetWidth; hit.classList.add("hit"); hit.scrollIntoView({ block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+  return hit;
+}
+function libNrItems(){ const l = S.setlists[S.openSet]; return l ? (l.items || []).filter(i => S.scores[i]) : []; }
+function libNrToggle(on){
+  let pad = document.getElementById("libNr");
+  if(on === false || (on === undefined && pad && !pad.hidden)){ if(pad) pad.hidden = true; $$(".card.hit").forEach(c => c.classList.remove("hit")); return; }
+  if(!pad){
+    pad = document.createElement("div"); pad.id = "libNr"; pad.className = "nrpad"; pad.setAttribute("role", "dialog"); pad.setAttribute("aria-label", "Stuk op nummer"); pad.innerHTML = nrPadHtml(true); document.body.appendChild(pad);
+    pad.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(b) libNrKey(b.dataset.k); });
+  }
+  NR.buf = ""; nrShow(pad, 0); pad.hidden = false;
+}
+function libNrKey(k){
+  const pad = document.getElementById("libNr"); if(!pad || pad.hidden || !S.openSet) return;
+  if(k === "x"){ libNrToggle(false); return; }
+  const items = libNrItems(); const cards = $$('#view .card[data-si]'); cards.forEach(c => { c.dataset.nr = +c.dataset.si + 1; });
+  if(k === "go"){ const n = +NR.buf; if(n >= 1 && n <= items.length){ libNrToggle(false); openReader(items, n - 1, S.setlists[S.openSet]); } return; }
+  const n = nrKey(k, items.length); nrShow(pad, n, n ? S.scores[items[n - 1]].title : ""); nrLight(cards, n);
+}
+document.addEventListener("keydown", e => {
+  const pad = document.getElementById("libNr"); if(!pad || pad.hidden || !reader.hidden || e.target.closest("input,select,textarea")) return;
+  const k = /^\d$/.test(e.key) ? e.key : e.key === "Backspace" ? "bs" : e.key === "Enter" ? "go" : e.key === "Escape" ? "x" : null;
+  if(k){ e.preventDefault(); libNrKey(k); }
+});
 function setFolder(l){
   const o = S.orchestras[l.orchestra]; const items = (l.items || []).filter(i => S.scores[i]);
   return '<div class="sethead"><button class="btn sm" type="button" data-act="closeSet">‹ Programma\'s</button>' +
     '<div class="sht"><h2>' + esc(l.name) + '</h2><div class="meta">' + (o ? '<span class="tag"><i class="dot" style="background:' + esc(o.color) + '"></i>' + esc(o.name) + "</span>" : "") + (l.date ? "<span>" + esc(fmtDate(l.date)) + "</span>" : "") + "<span>" + items.length + (items.length === 1 ? " stuk" : " stukken") + "</span></div>" + muteTag(setMutes(items), "Dempers nodig:") + "</div>" +
+    (items.length ? '<button class="btn brass sm" type="button" data-act="nrPad" aria-label="Stuk zoeken op nummer"># Nummer</button>' : "") +
     (S.readOnly ? "" : '<button class="btn sm" type="button" data-act="editSet" data-id="' + esc(l.id) + '">Bewerken</button>') + "</div>" +
     (items.length ? '<div class="grid">' + items.map((id, n) => { const s = S.scores[id]; return '<div class="card" data-id="' + esc(id) + '" data-si="' + n + '"><button class="open" type="button" data-act="openInSet">' +
       '<div class="thumb"><img alt="" draggable="false" hidden><div class="ph">𝄢</div><span class="badge">' + (n + 1) + '</span><span class="pages">' + (s.pages || "?") + " p.</span></div>" +
@@ -1571,6 +1636,7 @@ $("#view").addEventListener("click", e => {
   if(b.dataset.act === "editSet" && (set || b.dataset.id)) setSheet(S.setlists[set ? set.dataset.id : b.dataset.id]);
   if(b.dataset.act === "openSet" && set){ S.openSet = set.dataset.id; ls("openSet", S.openSet); renderLib(); window.scrollTo(0, 0); }
   if(b.dataset.act === "closeSet"){ S.openSet = null; ls("openSet", null); renderLib(); }
+  if(b.dataset.act === "nrPad"){ libNrToggle(); return; }
   if(b.dataset.act === "openInSet" && card && S.openSet){ const l = S.setlists[S.openSet]; openReader((l.items || []).filter(i => S.scores[i]), +card.dataset.si, l); }
 });
 let dragDepth = 0;
@@ -1950,6 +2016,7 @@ stage.addEventListener("pointerup", e => {
 document.addEventListener("keydown", e => {
   if(reader.hidden || e.target.closest("input,select,textarea")) return;
   const k = e.key;
+  if(!$("#setpop").hidden && (/^\d$/.test(k) || k === "Backspace" || k === "Enter")){ e.preventDefault(); setNrKey(k === "Backspace" ? "bs" : k === "Enter" ? "go" : k); return; }
   if((k === " " || k === "Enter") && e.target.closest("button")) return;
   if(["ArrowRight","ArrowDown","PageDown"," "].includes(k)){ e.preventDefault(); next(); }
   else if(["ArrowLeft","ArrowUp","PageUp"].includes(k)){ e.preventDefault(); prev(); }
@@ -2028,12 +2095,20 @@ $("#sPos").onclick = () => {
   if(!was && R.list){
     $("#setpopT").textContent = R.list.name || "Programma";
     { const ms = setMutes(R.ids); if(ms.length) $("#setpopT").textContent += " · dempers: " + ms.join(", "); }
-    $("#setList").innerHTML = R.ids.map((id, i) => { const x = S.scores[id]; return x ? '<button type="button" data-i="' + i + '" aria-pressed="' + (i === R.idx) + '"><em>' + (i + 1) + "</em>" + esc(x.title) + (mutesOf(x).length ? '<small class="pm">' + esc(mutesOf(x).join(", ")) + "</small>" : "") + "</button>" : ""; }).join("");
+    NR.buf = ""; $("#setNr").innerHTML = nrPadHtml(false);
+    $("#setList").innerHTML = R.ids.map((id, i) => { const x = S.scores[id]; return x ? '<button type="button" data-i="' + i + '" data-nr="' + (i + 1) + '" aria-pressed="' + (i === R.idx) + '"><em>' + (i + 1) + "</em>" + esc(x.title) + (mutesOf(x).length ? '<small class="pm">' + esc(mutesOf(x).join(", ")) + "</small>" : "") + "</button>" : ""; }).join("");
     $("#setpop").hidden = false;
     const cur = $('#setList [aria-pressed="true"]'); if(cur) cur.scrollIntoView({ block:"nearest" });
   }
   showChrome(0);
 };
+function setNrKey(k){
+  if(k === "go"){ const n = +NR.buf; if(n >= 1 && n <= R.ids.length){ closePops(); if(n - 1 !== R.idx) loadScore(n - 1, 1); } return; }
+  const n = nrKey(k, R.ids.length); const x = n ? S.scores[R.ids[n - 1]] : null;
+  nrShow($("#setNr"), n, x ? x.title : ""); nrLight($$("#setList [data-nr]"), n);
+  showChrome(0);
+}
+$("#setNr").onclick = e => { const b = e.target.closest("[data-k]"); if(b) setNrKey(b.dataset.k); };
 $("#setList").onclick = e => { const b = e.target.closest("[data-i]"); if(!b) return; closePops(); const i = +b.dataset.i; if(i !== R.idx) loadScore(i, 1); };
 $("#pop").addEventListener("click", e => {
   const b = e.target.closest(".seg button"); if(!b) return;
