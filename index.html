@@ -371,6 +371,28 @@ button.pgno{background:transparent;border:1px solid var(--chrome-line);border-ra
 .tk-keys button.blk{background:var(--surface-2)}
 .tk-keys button[aria-pressed="true"]{background:var(--brass-fill);color:#111;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tk-msg{font-size:13px;color:var(--muted);margin:0}
+.tk.wide{width:min(600px,calc(100vw - 32px))}
+.ak-voor button{font-size:12px;line-height:1.15;padding:4px 6px}
+.ak-voor button small{display:block;font-weight:400;opacity:.8}
+.ak-res{background:var(--surface);border:2px solid var(--ink)}
+.ak-say{font-size:14px;color:var(--muted);margin:0}
+.ak-play{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ak-play b{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;letter-spacing:-.03em}
+.ak-play span{font-weight:700;color:var(--muted)}
+.ak-tones{display:flex;gap:6px;flex-wrap:wrap}
+.ak-tones div{flex:1 1 0;min-width:62px;border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;background:var(--surface-2)}
+.ak-tones div b{display:block;font-size:20px;font-weight:800}
+.ak-tones div small{display:block;font-size:12px;color:var(--muted)}
+.ak-tones div.gt{border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+.ak-tones div.gt small:first-of-type{color:var(--hot);font-weight:700}
+.ak-staff{width:100%;height:auto;color:var(--ink)}
+.ak-imp{font-size:14px;margin:0;line-height:1.5}
+.ak-imp b{font-weight:800}
+.ak-alt{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:13px}
+.ak-alt span{border:1px solid var(--line);border-radius:8px;padding:5px 7px;background:var(--surface-2)}
+.ak-alt span[aria-current="true"]{border-color:var(--ink);font-weight:700}
+.ak-quiz{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.2;text-align:center;padding:6px 0}
+.ak-quiz small{display:block;font-family:var(--body);font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .tk-pill{position:fixed;z-index:60;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);box-shadow:3px 3px 0 var(--shadow);font-weight:700;font-variant-numeric:tabular-nums}
 .tk-pill .dot{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .tk-pill .dot.on{background:var(--hot)}
@@ -525,11 +547,12 @@ body.reading .tk,body.reading .tk-pill{bottom:calc(76px + env(safe-area-inset-bo
   <div class="tools" id="tools" role="toolbar" aria-label="Aantekeningen"></div>
 </div>
 
-<div class="tk" id="tk" hidden role="dialog" aria-label="Metronoom en stemmen">
+<div class="tk" id="tk" hidden role="dialog" aria-label="Metronoom, stemmen en akkoorden">
   <div class="tk-head">
     <div class="tk-tabs" role="tablist">
       <button type="button" role="tab" id="tkTabM" aria-selected="true">Metronoom</button>
       <button type="button" role="tab" id="tkTabT" aria-selected="false">Stemmen</button>
+      <button type="button" role="tab" id="tkTabA" aria-selected="false">Akkoorden</button>
     </div>
     <button class="tk-ib" type="button" id="tkMin" aria-label="Verkleinen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
     <button class="tk-ib" type="button" id="tkClose" aria-label="Sluiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -582,6 +605,25 @@ body.reading .tk,body.reading .tk-pill{bottom:calc(76px + env(safe-area-inset-bo
     <div class="tk-row" style="align-items:flex-start;gap:14px">
       <div style="flex:1"><p class="tk-lbl">Stemming A =</p><div class="tk-seg" id="tkA"><button type="button" data-v="440">440</button><button type="button" data-v="441">441</button><button type="button" data-v="442">442</button></div></div>
       <div style="flex:1"><p class="tk-lbl">Notennamen</p><div class="tk-seg" id="tkNames"><button type="button" data-v="abc">C D E</button><button type="button" data-v="do">do re mi</button></div></div>
+    </div>
+  </div>
+  <div class="tk-body" id="tkAk" hidden>
+    <div class="tk-card">
+      <p class="tk-lbl" style="margin:0">De dirigent vraagt</p>
+      <div><p class="tk-lbl">Akkoord van</p><div class="tk-keys" id="akRoot"></div></div>
+      <div><p class="tk-lbl">Soort</p><div class="tk-seg" id="akQ"></div></div>
+      <div><p class="tk-lbl">Voor</p><div class="tk-seg ak-voor" id="akC"></div></div>
+    </div>
+    <div class="tk-card ak-res" id="akRes"></div>
+    <div><p class="tk-lbl">Ik speel</p><div class="tk-seg" id="akMe"></div></div>
+    <div><p class="tk-lbl">Notennamen</p><div class="tk-seg" id="akNames"><button type="button" data-v="do">do re mi</button><button type="button" data-v="abc">C D E</button></div></div>
+    <div class="tk-card">
+      <p class="tk-lbl" style="margin:0">Oefenen: wat speel ik?</p>
+      <div class="ak-quiz" id="akQuiz"></div>
+      <div class="tk-row"><button class="btn" type="button" id="akQAns">Toon antwoord</button><button class="btn" type="button" id="akQHear">▶ Klinkt zo</button><button class="btn brass" type="button" id="akQNext">Volgende</button></div>
+      <div id="akQRes"></div>
+      <div><p class="tk-lbl">Vragen voor</p><div class="tk-seg" id="akQv"></div></div>
+      <div><p class="tk-lbl">Soorten</p><div class="tk-seg" id="akQq"></div></div>
     </div>
   </div>
 </div>
@@ -2321,6 +2363,7 @@ $("#tkPOpen").onclick = show;
 $("#tkPStop").onclick = closeAll;
 $("#tkTabM").onclick = () => { T.tab = "m"; save(); draw(); };
 $("#tkTabT").onclick = () => { T.tab = "t"; save(); stopMetroIfHidden(); draw(); };
+$("#tkTabA").onclick = () => { T.tab = "a"; save(); draw(); };
 function stopMetroIfHidden(){}
 new MutationObserver(() => document.body.classList.toggle("reading", !$("#reader").hidden)).observe($("#reader"), { attributes:true, attributeFilter:["hidden"] });
 
@@ -2539,10 +2582,137 @@ function drawPill(){
   if(pill.hidden) return;
   $("#tkPOpen").textContent = M.on ? "♩ " + T.bpm : TN.on ? "♪ " + nm(T.note) : L.on ? "Stemmen" : "♩ " + T.bpm;
 }
+/* ---- akkoorden: wat de dirigent vraagt -> wat ik speel ---- */
+const AKL = "CDEFGAB", AKN = [0,2,4,5,7,9,11], AKS = ["do","re","mi","fa","sol","la","si"];
+const AKQ = [ /* id, label, symbol, tones [stappen, halve tonen, functie], toonladders */
+  { id:"", l:"majeur", s:"", t:[[0,0,"1"],[2,4,"3"],[4,7,"5"]], sc:["ion","pma"] },
+  { id:"m", l:"mineur", s:"m", t:[[0,0,"1"],[2,3,"♭3"],[4,7,"5"]], sc:["dor","pmi"] },
+  { id:"7", l:"7", s:"7", t:[[0,0,"1"],[2,4,"3"],[4,7,"5"],[6,10,"♭7"]], sc:["mix","blu"] },
+  { id:"maj7", l:"maj7", s:"maj7", t:[[0,0,"1"],[2,4,"3"],[4,7,"5"],[6,11,"7"]], sc:["ion","lyd"] },
+  { id:"m7", l:"m7", s:"m7", t:[[0,0,"1"],[2,3,"♭3"],[4,7,"5"],[6,10,"♭7"]], sc:["dor","pmi"] },
+  { id:"m7b5", l:"m7♭5", s:"m7♭5", t:[[0,0,"1"],[2,3,"♭3"],[4,6,"♭5"],[6,10,"♭7"]], sc:["loc"] },
+  { id:"dim7", l:"dim7", s:"°7", t:[[0,0,"1"],[2,3,"♭3"],[4,6,"♭5"],[6,9,"°7"]], sc:["dim"] },
+  { id:"aug", l:"+", s:"+", t:[[0,0,"1"],[2,4,"3"],[4,8,"♯5"]], sc:["whl"] },
+  { id:"sus4", l:"sus4", s:"sus4", t:[[0,0,"1"],[3,5,"4"],[4,7,"5"]], sc:["mix"] },
+  { id:"6", l:"6", s:"6", t:[[0,0,"1"],[2,4,"3"],[4,7,"5"],[5,9,"6"]], sc:["pma","ion"] },
+  { id:"9", l:"9", s:"9", t:[[0,0,"1"],[2,4,"3"],[4,7,"5"],[6,10,"♭7"],[1,14,"9"]], sc:["mix","blu"] }
+];
+const AKSC = {
+  ion:["majeur (ionisch)", [[0,0],[1,2],[2,4],[3,5],[4,7],[5,9],[6,11]]],
+  lyd:["lydisch", [[0,0],[1,2],[2,4],[3,6],[4,7],[5,9],[6,11]]],
+  dor:["dorisch", [[0,0],[1,2],[2,3],[3,5],[4,7],[5,9],[6,10]]],
+  mix:["mixolydisch", [[0,0],[1,2],[2,4],[3,5],[4,7],[5,9],[6,10]]],
+  loc:["locrisch", [[0,0],[1,1],[2,3],[3,5],[4,6],[5,8],[6,10]]],
+  dim:["verminderd (heel-half)", [[0,0],[1,2],[2,3],[3,5],[4,6],[5,8],[6,9],[6,11]]],
+  whl:["heletoons", [[0,0],[1,2],[2,4],[3,6],[4,8],[6,10]]],
+  pma:["majeur-pentatonisch", [[0,0],[1,2],[2,4],[4,7],[5,9]]],
+  pmi:["mineur-pentatonisch", [[0,0],[2,3],[3,5],[4,7],[6,10]]],
+  blu:["blues", [[0,0],[2,3],[3,5],[3,6],[4,7],[6,10]]]
+};
+const AKC = [ /* transpositie van het instrument waarvoor de dirigent het akkoord noemt */
+  { v:0, l:"C", d:"klinkend", q:["in C (klinkend)"] },
+  { v:2, l:"B♭", d:"tenorsax · klarinet · trompet", q:["voor de tenorsaxen","voor de klarinetten","voor de trompetten","voor de bugels"] },
+  { v:9, l:"E♭", d:"altsax · baritonsax", q:["voor de altsaxen","voor de baritonsax"] },
+  { v:7, l:"F", d:"hoorn", q:["voor de hoorns"] }
+];
+const AKME = [ { v:0, l:"C · bassleutel", trb:true }, { v:2, l:"B♭ · solsleutel", trb:true, oct:14 }, { v:9, l:"E♭ · solsleutel", oct:9 }, { v:7, l:"F · solsleutel", oct:7 } ];
+T.ak = Object.assign({ nm:"do", pc:2, q:"", c:9, me:0, qv:[2,9], qq:["","m","7"] }, T.ak || {});
+function akRootSp(pc, minorish){ const sp = { 0:"C", 1:minorish ? "C#" : "Db", 2:"D", 3:"Eb", 4:"E", 5:"F", 6:"F#", 7:"G", 8:minorish ? "G#" : "Ab", 9:"A", 10:"Bb", 11:"B" }[pc]; return { L:AKL.indexOf(sp[0]), a:sp[1] === "#" ? 1 : sp[1] === "b" ? -1 : 0, pc }; }
+function akTone(r, iv){ const L = (r.L + iv[0]) % 7, pc = (r.pc + iv[1]) % 12; return { L, a:((pc - AKN[L] + 18) % 12) - 6, pc, iv }; }
+function akName(t){ return (T.ak.nm === "do" ? AKS[t.L] : AKL[t.L]) + ({ "1":"♯", "-1":"♭", "2":"𝄪", "-2":"𝄫" }[t.a] || ""); }
+function akQ(id){ return AKQ.find(q => q.id === id) || AKQ[0]; }
+function akMinorish(q){ return /^m|dim/.test(q.id); }
+function akChordName(r, q, up){ const n = up ? akName(r).toUpperCase().replace("♭", "♭") : akName(r); return n + (q.id === "" ? " majeur" : q.id === "m" ? " mineur" : (T.ak.nm === "do" ? " " : "") + q.s); }
+function akPos(m){ const out = []; [46,53,58,62,65,70,72,74].forEach(p => { const k = p - m + 1; if(k >= 1 && k <= 7 && !out.includes(k)) out.push(k); }); return out.sort((a, b) => a - b); }
+/* alles uitrekenen: c = transpositie gevraagd, me = mijn instrument */
+function akSolve(pc, qid, c, mev){
+  const q = akQ(qid), me = AKME.find(x => x.v === mev) || AKME[0];
+  const snd = (pc - c + 12) % 12, mine = (snd + me.v) % 12;
+  const r = akRootSp(mine, akMinorish(q)), called = akRootSp(pc, akMinorish(q)), sr = akRootSp(snd, akMinorish(q));
+  const sroot = 46 + ((snd - 10 + 12) % 12); /* klinkende grondtoon tussen B♭2 en A3 */
+  const tones = q.t.map(iv => { const t = akTone(r, iv); t.f = iv[2]; t.snd = sroot + iv[1]; t.w = t.snd + (me.oct || 0); t.gt = /3|7/.test(iv[2]); return t; });
+  return { q, me, r, called, sr, tones, sroot };
+}
+function akStaff(tones, me){
+  const treble = me.v !== 0, bottom = treble ? 30 : 18, top = bottom + 8, yB = 78, W = Math.max(260, 70 + tones.length * 44);
+  const d = t => { const nat = t.w - t.a; return (Math.floor(nat / 12) - 1) * 7 + t.L; };
+  const y = k => yB - (k - bottom) * 5;
+  let g = "";
+  for(let i = 0; i < 5; i++) g += '<line x1="4" x2="' + (W - 4) + '" y1="' + (yB - i * 10) + '" y2="' + (yB - i * 10) + '" stroke="currentColor" stroke-width="1"/>';
+  g += treble ? '<g transform="translate(16 ' + (yB - 10) + ')" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 2C-4 2-4-8 4-8C14-8 14 6 4 8C-10 10-12-14 6-22C14-28 12-40 6-38C0-36 0-24 4-10L10 22C11 28 2 30 0 25"/><circle cx="1.5" cy="24" r="2.6" fill="currentColor" stroke="none"/></g>'
+    : '<g transform="translate(10 ' + (yB - 30) + ')" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="3.5" cy="0" r="3.5" fill="currentColor" stroke="none"/><path d="M1 0C1-9 20-11 20 1C20 13 10 22-1 28"/><circle cx="27" cy="-5" r="2" fill="currentColor" stroke="none"/><circle cx="27" cy="5" r="2" fill="currentColor" stroke="none"/></g>';
+  tones.forEach((t, i) => {
+    const x = 70 + i * 44, k = d(t), yy = y(k), col = t.gt ? "var(--hot)" : "currentColor";
+    for(let l = bottom - 2; l >= k; l -= 2) g += '<line x1="' + (x - 11) + '" x2="' + (x + 11) + '" y1="' + y(l) + '" y2="' + y(l) + '" stroke="currentColor"/>';
+    for(let l = top + 2; l <= k; l += 2) g += '<line x1="' + (x - 11) + '" x2="' + (x + 11) + '" y1="' + y(l) + '" y2="' + y(l) + '" stroke="currentColor"/>';
+    if(t.a) g += '<text x="' + (x - 13) + '" y="' + (yy + 5) + '" font-size="17" text-anchor="end" fill="' + col + '">' + ({ "1":"♯", "-1":"♭", "2":"𝄪", "-2":"𝄫" }[t.a]) + "</text>";
+    g += '<ellipse cx="' + x + '" cy="' + yy + '" rx="7" ry="5" transform="rotate(-20 ' + x + " " + yy + ')" fill="' + col + '"/>';
+  });
+  return '<svg class="ak-staff" viewBox="0 0 ' + W + ' 110" style="max-width:' + Math.round(W * 1.5) + 'px" role="img" aria-label="Notenbalk">' + g + "</svg>";
+}
+function akTonesHtml(x){ return '<div class="ak-tones">' + x.tones.map(t => '<div class="' + (t.gt ? "gt" : "") + '"><small>' + t.f + "</small><b>" + akName(t) + "</b>" + (x.me.trb ? "<small>pos. " + akPos(t.snd).join(" / ") + "</small>" : "") + "</div>").join("") + "</div>"; }
+function akScaleTxt(r, id){ const sc = AKSC[id]; return akName(r) + " " + sc[0] + ": " + sc[1].map(iv => akName(akTone(r, iv))).join(" "); }
+function akDraw(){
+  const A = T.ak;
+  $("#akRoot").innerHTML = Array.from({ length:12 }, (_, i) => '<button type="button" data-v="' + i + '" class="' + (BLACK.includes(i) ? "blk" : "") + '" aria-pressed="' + (A.pc === i) + '">' + akName(akRootSp(i, akMinorish(akQ(A.q)))) + "</button>").join("");
+  $("#akQ").innerHTML = AKQ.map(q => '<button type="button" data-v="' + q.id + '" aria-pressed="' + (A.q === q.id) + '">' + q.l + "</button>").join("");
+  $("#akC").innerHTML = AKC.map(c => '<button type="button" data-v="' + c.v + '" aria-pressed="' + (A.c === c.v) + '">' + c.l + "<small>" + c.d + "</small></button>").join("");
+  $("#akMe").innerHTML = AKME.map(m => '<button type="button" data-v="' + m.v + '" aria-pressed="' + (A.me === m.v) + '">' + m.l + "</button>").join("");
+  seg($("#akNames"), T.ak.nm);
+  const x = akSolve(A.pc, A.q, A.c, A.me), c = AKC.find(k => k.v === A.c);
+  const gts = x.tones.filter(t => t.gt).map(t => akName(t) + " (" + t.f + ")");
+  $("#akRes").innerHTML =
+    '<p class="ak-say">Gevraagd: <b>' + esc(akChordName(x.called, x.q)) + "</b> " + (A.c ? "voor " + c.l + " (" + c.d + ")" : "klinkend") + " · klinkt als " + esc(akChordName(x.sr, x.q)) + "</p>" +
+    '<div class="ak-play"><b>' + esc(akChordName(x.r, x.q)) + "</b><span>speel ik</span></div>" +
+    akTonesHtml(x) + akStaff(x.tones, x.me) +
+    '<div class="tk-row"><button class="btn" type="button" data-akp="arp">▶ Akkoord</button><button class="btn" type="button" data-akp="sc">▶ Toonladder</button></div>' +
+    '<p class="ak-imp">' + (gts.length ? "Doeltonen: <b>" + esc(gts.join(" en ")) + "</b> — mik daar op bij het improviseren.<br>" : "") + x.q.sc.map(id => esc(akScaleTxt(x.r, id))).join("<br>") + "</p>" +
+    '<div><p class="tk-lbl">Bedoelt hij iets anders?</p><div class="ak-alt">' + AKC.map(k => { const y = akSolve(A.pc, A.q, k.v, A.me); return '<span aria-current="' + (k.v === A.c) + '">' + (k.v ? "voor " + k.l : "klinkend") + " → <b>" + esc(akChordName(y.r, y.q)) + "</b></span>"; }).join("") + "</div></div>";
+  $("#akQv").innerHTML = AKC.map(k => '<button type="button" data-v="' + k.v + '" aria-pressed="' + A.qv.includes(k.v) + '">' + (k.v ? k.l : "C") + "</button>").join("");
+  $("#akQq").innerHTML = AKQ.map(q => '<button type="button" data-v="' + q.id + '" aria-pressed="' + A.qq.includes(q.id) + '">' + q.l + "</button>").join("");
+  akQuizDraw();
+}
+function esc(t){ return String(t).replace(/[&<>"]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[ch])); }
+/* klank */
+function akPlay(midis, step, chordAfter){
+  if(!ctx()) return; stopTone(true); stopListen();
+  const t0 = ac.currentTime + 0.05, f = m => T.a * Math.pow(2, (m - 69) / 12);
+  const note = (m, at, dur, vol) => { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = "sawtooth"; o.frequency.value = f(m); lp.type = "lowpass"; lp.frequency.value = 1400; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.04); g.gain.setValueAtTime(vol, at + dur - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, at + dur); o.connect(lp).connect(g).connect(ac.destination); o.start(at); o.stop(at + dur + 0.02); };
+  midis.forEach((m, i) => note(m, t0 + i * step, step * 0.95, 0.16));
+  if(chordAfter){ const at = t0 + midis.length * step + 0.1; midis.forEach(m => note(m, at, 1.6, 0.09)); }
+}
+function akPlayCur(kind, x){
+  if(kind === "arp") akPlay(x.tones.map(t => t.snd).sort((a, b) => a - b), 0.32, true);
+  else { const sc = AKSC[x.q.sc[0]][1]; const ms = sc.map(iv => x.sroot + iv[1]); ms.push(x.sroot + 12); akPlay(ms.concat(ms.slice(0, -1).reverse()), 0.22, false); }
+}
+$("#akRoot").onclick = e => { const b = e.target.closest("button"); if(!b) return; T.ak.pc = +b.dataset.v; save(); akDraw(); };
+$("#akQ").onclick = e => { const b = e.target.closest("button"); if(!b) return; T.ak.q = b.dataset.v; save(); akDraw(); };
+$("#akC").onclick = e => { const b = e.target.closest("button"); if(!b) return; T.ak.c = +b.dataset.v; save(); akDraw(); };
+$("#akMe").onclick = e => { const b = e.target.closest("button"); if(!b) return; T.ak.me = +b.dataset.v; save(); akDraw(); };
+$("#akNames").onclick = e => { const b = e.target.closest("button"); if(!b) return; T.ak.nm = b.dataset.v; save(); akDraw(); };
+$("#akRes").onclick = e => { const b = e.target.closest("[data-akp]"); if(b) akPlayCur(b.dataset.akp, akSolve(T.ak.pc, T.ak.q, T.ak.c, T.ak.me)); };
+/* oefenen */
+const AQ = { cur:null, shown:false };
+function akQuizNew(){
+  const A = T.ak, vs = A.qv.length ? A.qv : [0], qs = A.qq.length ? A.qq : [""], pick = a => a[Math.floor(Math.random() * a.length)];
+  let n; do{ n = { pc:Math.floor(Math.random() * 12), q:pick(qs), c:pick(vs) }; } while(AQ.cur && n.pc === AQ.cur.pc && n.c === AQ.cur.c && n.q === AQ.cur.q && vs.length * qs.length > 0);
+  n.say = pick(AKC.find(k => k.v === n.c).q); AQ.cur = n; AQ.shown = false; akQuizDraw();
+}
+function akQuizDraw(){
+  if(!AQ.cur){ $("#akQuiz").innerHTML = "Tik <b>Volgende</b> voor een opdracht"; $("#akQRes").innerHTML = ""; return; }
+  const n = AQ.cur, x = akSolve(n.pc, n.q, n.c, T.ak.me);
+  $("#akQuiz").innerHTML = "“Akkoord van " + esc(akChordName(x.called, x.q, true)) + " " + esc(n.say) + "”<small>Wat speel jij? (" + esc(x.me.l) + ")</small>";
+  $("#akQRes").innerHTML = AQ.shown ? '<div class="ak-play"><b>' + esc(akChordName(x.r, x.q)) + "</b><span>speel ik</span></div>" + akTonesHtml(x) : "";
+}
+$("#akQNext").onclick = akQuizNew;
+$("#akQAns").onclick = () => { if(!AQ.cur) akQuizNew(); AQ.shown = true; akQuizDraw(); };
+$("#akQHear").onclick = () => { if(!AQ.cur) akQuizNew(); const n = AQ.cur; akPlayCur("arp", akSolve(n.pc, n.q, n.c, T.ak.me)); };
+$("#akQv").onclick = e => { const b = e.target.closest("button"); if(!b) return; const v = +b.dataset.v, a = T.ak.qv; T.ak.qv = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); save(); akDraw(); };
+$("#akQq").onclick = e => { const b = e.target.closest("button"); if(!b) return; const v = b.dataset.v, a = T.ak.qq; T.ak.qq = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); save(); akDraw(); };
 function draw(){
-  $("#tkTabM").setAttribute("aria-selected", T.tab === "m"); $("#tkTabT").setAttribute("aria-selected", T.tab === "t");
-  $("#tkM").hidden = T.tab !== "m"; $("#tkT").hidden = T.tab !== "t";
-  drawMetro(); drawTune();
+  $("#tkTabM").setAttribute("aria-selected", T.tab === "m"); $("#tkTabT").setAttribute("aria-selected", T.tab === "t"); $("#tkTabA").setAttribute("aria-selected", T.tab === "a");
+  $("#tkM").hidden = T.tab !== "m"; $("#tkT").hidden = T.tab !== "t"; $("#tkAk").hidden = T.tab !== "a"; panel.classList.toggle("wide", T.tab === "a");
+  drawMetro(); drawTune(); if(T.tab === "a") akDraw();
 }
 document.addEventListener("keydown", e => { if(e.key === "Escape" && !panel.hidden && panel.contains(document.activeElement)){ e.stopPropagation(); minimize(); } }, true);
 document.addEventListener("visibilitychange", () => { if(document.hidden){ stopTone(); stopListen(); } });
