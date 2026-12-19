@@ -290,6 +290,14 @@ button.pgno{background:transparent;border:1px solid var(--chrome-line);border-ra
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--chrome-muted);font-size:16px;pointer-events:none}
 .endmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,21,24,.92);padding:14px 20px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
 .endmsg.on{opacity:1}
+.mutewarn{position:absolute;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));z-index:5;background:var(--hot);color:#fff;font-weight:800;font-size:20px;padding:10px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap;letter-spacing:.01em}
+.mutewarn small{font-weight:700;font-size:13px;opacity:.9;margin-right:8px;text-transform:uppercase;letter-spacing:.06em}
+.mutewarn[hidden]{display:none}
+#reader.hidechrome .mutewarn{top:calc(12px + env(safe-area-inset-top,0px))}
+.stamps button.mute{font-family:var(--body);font-size:14px;font-weight:800;color:var(--hot)}
+.stamps button.pos{font-family:var(--body);font-weight:800}
+.stamps .brk{flex-basis:100%;height:0}
+#routeIn{width:100%;box-sizing:border-box;min-height:44px;border-radius:10px;border:1px solid var(--chrome-line);background:#111214;color:var(--chrome-ink);font-size:18px;padding:0 12px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 #printArea{display:none}
 @media print{
   @page{margin:0}
@@ -455,6 +463,7 @@ body.reading .tk,body.reading .tk-pill{bottom:calc(76px + env(safe-area-inset-bo
     <div class="zones" id="zones"><div>Vorige</div><div>Menu</div><div>Volgende</div></div>
     <div class="loading" id="loading">Partituur laden…</div>
     <div class="endmsg" id="endmsg"></div>
+    <div class="mutewarn" id="muteWarn" hidden></div>
   </div>
 
   <div class="chrome topbar">
@@ -506,6 +515,11 @@ body.reading .tk,body.reading .tk-pill{bottom:calc(76px + env(safe-area-inset-bo
     <div class="jumpn" id="jumpN"></div>
     <input type="range" id="jumpR" min="1" max="1" step="1" aria-label="Pagina">
     <div class="seg"><button type="button" id="jumpF">Eerste</button><button type="button" id="jumpL">Laatste</button></div>
+    <h3>Speelvolgorde (herhalingen)</h3>
+    <p>De pagina's in de volgorde waarin je ze speelt, bv. <b>1 2 3 2 3 4</b> voor een herhaling of D.S. Omslaan volgt dan deze route.</p>
+    <input id="routeIn" inputmode="numeric" autocomplete="off" placeholder="leeg = gewoon na elkaar" aria-label="Speelvolgorde van de pagina's">
+    <div class="seg"><button type="button" id="routeAdd">+ deze pagina</button><button type="button" id="routeClr">Wissen</button></div>
+    <label class="tog">Route volgen<input type="checkbox" id="routeUse" checked></label>
   </div>
 
   <div class="pop" id="recpop" hidden>
@@ -1757,7 +1771,8 @@ const R = { ids:[], idx:0, list:null, score:null, doc:null, page:1, count:1, siz
 const reader = $("#reader"), stage = $("#stage"), scroller = $("#scroller"), pagesEl = $("#pages");
 const COLORS = ["#C62828","#1E4FD8","#111111","#1B7F3B"];
 const WIDTHS = [1.3, 2.2, 3.6];
-const STAMPS = [["pp","dyn"],["p","dyn"],["mp","dyn"],["mf","dyn"],["f","dyn"],["ff","dyn"],["sfz","dyn"],["cresc.","dyn"],["dim.","dyn"],["rit.",""],["a tempo",""],["V.S.",""],["∨",""],["♭",""],["♯",""],["♮",""],["↑",""],["↓",""],["8va",""],["Tekst…","txt"]];
+const STAMPS = [["pp","dyn"],["p","dyn"],["mp","dyn"],["mf","dyn"],["f","dyn"],["ff","dyn"],["sfz","dyn"],["cresc.","dyn"],["dim.","dyn"],["rit.",""],["a tempo",""],["V.S.",""],["∨",""],["♭",""],["♯",""],["♮",""],["↑",""],["↓",""],["8va",""],["|",""],["①","pos"],["②","pos"],["③","pos"],["④","pos"],["⑤","pos"],["⑥","pos"],["⑦","pos"],["|",""],["Straight","mute"],["Cup","mute"],["Harmon","mute"],["Plunger","mute"],["Bucket","mute"],["Open","mute"],["Tekst…","txt"]];
+const MUTE_ST = new Set(["Straight","Cup","Harmon","Plunger","Bucket","Open"]);
 let wakeLock = null;
 
 async function openReader(ids, idx, list){
@@ -1807,6 +1822,8 @@ async function loadScore(idx, page){
   if(!S.readOnly) Store.patch("scores", R.score.id, { lastOpened:Date.now() });
   const n = R.doc.numPages;
   R.page = page === -1 ? Math.max(1, n - perView() + 1) : Math.min(Math.max(1, page), n);
+  R.noRoute = false; R.route = cleanRoute(R.score.route, n); R.ri = 0;
+  if(routeOn()){ R.ri = page === -1 ? R.route.length - 1 : 0; R.page = R.route[R.ri]; }
   await renderView(page === -1 ? "bottom" : "top");
 }
 function perView(){
@@ -1820,7 +1837,7 @@ async function pageSize(p){
   if(!R.sizes[p]){ const pg = await R.doc.getPage(p); const v = pg.getViewport({ scale:1 }); R.sizes[p] = { w:v.width, h:v.height }; }
   return R.sizes[p];
 }
-function halfOk(){ return !!SET.half && SET.fit !== "width" && perView() === 1 && R.doc && R.page < R.doc.numPages; }
+function halfOk(){ return !routeOn() && !!SET.half && SET.fit !== "width" && perView() === 1 && R.doc && R.page < R.doc.numPages; }
 async function renderHalf(){
   const tok = R.token, p = R.page, q = p + 1;
   const [sp, sq] = await Promise.all([pageSize(p), pageSize(q)]); const [bp, bq] = await Promise.all([trimBox(p), trimBox(q)]); if(tok !== R.token) return;
@@ -1842,13 +1859,14 @@ async function renderHalf(){
   });
   const line = document.createElement("div"); line.className = "halfline"; line.style.top = cut + "px"; line.innerHTML = "<span>▲ pagina " + q + "</span>"; d.appendChild(line);
   pagesEl.innerHTML = ""; pagesEl.appendChild(d); R.view = views; R.count = 1; scroller.scrollTop = 0;
-  updatePgno();
+  updatePgno(); muteWarn();
   views.forEach(v => { bindInk(v); drawPage(v); loadMarks(v.p).then(() => { if(v.el.isConnected) redrawInk(v); }); });
 }
 async function renderView(scrollTo){
   if(!R.doc) return;
   if(R.half && !halfOk()) R.half = false;
   if(R.half) return renderHalf();
+  if(routeOn() && R.route[R.ri] !== R.page){ let i = R.route.indexOf(R.page, R.ri); if(i < 0) i = R.route.indexOf(R.page); if(i >= 0) R.ri = i; }
   const tok = R.token, n = R.doc.numPages;
   const cnt = perView(); R.count = cnt;
   if(cnt === 2 && R.page === n && n > 1) R.page = n - 1;
@@ -1873,7 +1891,7 @@ async function renderView(scrollTo){
   });
   pagesEl.innerHTML = ""; pagesEl.appendChild(frag); R.view = views;
   if(scrollTo === "bottom") scroller.scrollTop = scroller.scrollHeight; else if(scrollTo !== "keep") scroller.scrollTop = 0;
-  updatePgno();
+  updatePgno(); muteWarn();
   views.forEach(v => { bindInk(v); drawPage(v); loadMarks(v.p).then(() => { if(v.el.isConnected) redrawInk(v); }); });
   // prerender neighbours
   setTimeout(() => {
@@ -1926,6 +1944,7 @@ async function drawPage(v){
 function updatePgno(){
   const n = R.doc ? R.doc.numPages : 0; const last = Math.min(n, R.page + R.count - 1);
   $("#rPg").textContent = n ? (R.half ? R.page + "→" + (R.page + 1) : last > R.page ? R.page + "–" + last : R.page) + " / " + n : "";
+  if(routeOn()) $("#rPg").textContent += " · ↻ " + (R.ri + 1) + "/" + R.route.length;
   $("#rPg").hidden = !n;
   if(!$("#jump").hidden) drawJump();
 }
@@ -1939,11 +1958,51 @@ function updateSetbar(){
   $("#sPos").textContent = (R.idx + 1) + " / " + R.ids.length;
 }
 function flash(side){ const f = $(".flash." + side); f.classList.add("on"); setTimeout(() => f.classList.remove("on"), 60); }
+/* speelvolgorde (route) en demperwaarschuwing */
+function cleanRoute(r, n){ return (Array.isArray(r) ? r : []).map(Number).filter(p => p >= 1 && p <= n && Math.floor(p) === p); }
+function routeOn(){ return !!(R.route && R.route.length > 1 && !R.noRoute && R.doc); }
+function routeStep(dir){
+  if(R.count !== 2) return 1;
+  if(dir > 0) return R.route[R.ri + 1] === R.route[R.ri] + 1 ? 2 : 1;
+  return R.ri >= 2 && R.route[R.ri - 1] === R.route[R.ri - 2] + 1 ? 2 : 1;
+}
+function nextPageNo(){
+  if(!R.doc) return 0;
+  if(routeOn()){ const i = R.ri + routeStep(1); return i < R.route.length ? R.route[i] : 0; }
+  const p = R.page + (R.count || 1); return p <= R.doc.numPages ? p : 0;
+}
+async function muteWarn(){
+  const el = $("#muteWarn"), tok = R.token, p = nextPageNo();
+  if(!p){ el.hidden = true; return; }
+  await loadMarks(p); if(tok !== R.token || nextPageNo() !== p) return;
+  const ms = (R.marks[p] || []).filter(it => it.t === "x" && MUTE_ST.has(it.s)).sort((a, b) => a.y - b.y || a.x - b.x).map(it => it.s);
+  if(!ms.length){ el.hidden = true; return; }
+  el.innerHTML = "<small>Volgende pagina</small>" + esc(ms.join(" → ")); el.hidden = false;
+}
+function saveRoute(list){
+  if(!R.score || S.readOnly) return;
+  Store.patch("scores", R.score.id, { route:list }); R.score = S.scores[R.score.id] || R.score;
+  const cur = R.page; R.route = cleanRoute(list, R.doc ? R.doc.numPages : 0);
+  if(routeOn()){ const i = R.route.indexOf(cur); R.ri = i < 0 ? 0 : i; if(i < 0) R.page = R.route[0]; }
+  updatePgno(); muteWarn();
+}
+function drawRoute(){
+  const inp = $("#routeIn"); if(document.activeElement !== inp) inp.value = (R.route || []).join(" ");
+  $("#routeAdd").textContent = "+ pagina " + R.page; $("#routeUse").checked = !R.noRoute;
+  [inp, $("#routeAdd"), $("#routeClr")].forEach(x => x.disabled = S.readOnly);
+}
 function endMsg(t){ const m = $("#endmsg"); m.textContent = t; m.classList.add("on"); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove("on"), 1400); }
 async function next(){
   if(!R.doc) return;
   if(SET.fit === "width" && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 4){
     scroller.scrollTo({ top:scroller.scrollTop + scroller.clientHeight * 0.85, behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); flash("r"); return;
+  }
+  if(routeOn()){
+    const st = routeStep(1);
+    if(R.ri + st >= R.route.length){ endMsg("Einde van de speelvolgorde"); return; }
+    const from = R.page; R.ri += st; R.page = R.route[R.ri]; flash("r");
+    if(R.page < from || R.page > from + R.count) endMsg("Herhaling → pagina " + R.page);
+    await renderView("top"); return;
   }
   const n = R.doc.numPages;
   if(R.half){ R.half = false; R.page += 1; flash("r"); await renderView("top"); return; }
@@ -1955,6 +2014,11 @@ async function prev(){
   if(!R.doc) return;
   if(SET.fit === "width" && scroller.scrollTop > 4){
     scroller.scrollTo({ top:Math.max(0, scroller.scrollTop - scroller.clientHeight * 0.85), behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); flash("l"); return;
+  }
+  if(routeOn()){
+    if(R.ri <= 0){ endMsg("Begin van de speelvolgorde"); return; }
+    R.ri = Math.max(0, R.ri - routeStep(-1)); R.page = R.route[R.ri]; flash("l");
+    await renderView(SET.fit === "width" ? "bottom" : "top"); return;
   }
   if(R.half){ R.half = false; flash("l"); await renderView("top"); return; }
   if(R.page > 1){ R.page = Math.max(1, R.page - R.count); flash("l"); await renderView(SET.fit === "width" ? "bottom" : "top"); return; }
@@ -2045,7 +2109,7 @@ $("#rX").onclick = closeReader;
 $("#rFull").onclick = () => goFull(!document.fullscreenElement);
 $("#rView").onclick = () => { const was = !$("#pop").hidden; closePops(); const p = $("#pop"); p.hidden = was; $("#rView").setAttribute("aria-pressed", String(!p.hidden)); wakeInfo(); showChrome(0); };
 function closePops(){ ["#pop","#jump","#recpop","#partpop","#setpop"].forEach(s => $(s).hidden = true); $("#rView").setAttribute("aria-pressed", "false"); }
-function drawJump(){ const n = R.doc ? R.doc.numPages : 1; const r = $("#jumpR"); r.max = n; r.value = R.page; $("#jumpN").textContent = R.page + " / " + n; }
+function drawJump(){ drawRoute(); const n = R.doc ? R.doc.numPages : 1; const r = $("#jumpR"); r.max = n; r.value = R.page; $("#jumpN").textContent = R.page + " / " + n; }
 $("#rTr").onclick = () => { if(!R.score) return; closePops(); const s = S.scores[R.score.id] || R.score; if(s.mx) mxSheet(s); else claudeSheet(s); };
 $("#rShare").onclick = () => { if(!R.score || !R.doc) return; closePops(); shareSheet(S.scores[R.score.id] || R.score); };
 $("#rPart").onclick = () => {
@@ -2061,6 +2125,14 @@ $("#rPg").onclick = () => { const was = !$("#jump").hidden; closePops(); if(!was
 let jumpT = null;
 $("#jumpR").oninput = e => { const p = +e.target.value; $("#jumpN").textContent = p + " / " + (R.doc ? R.doc.numPages : 1); clearTimeout(jumpT); jumpT = setTimeout(() => { R.page = p; R.half = false; renderView("top"); }, 90); };
 $("#jumpF").onclick = () => { R.page = 1; R.half = false; renderView("top"); };
+{ let rT = null;
+  $("#routeIn").addEventListener("input", e => { clearTimeout(rT); rT = setTimeout(() => saveRoute((e.target.value.match(/\d+/g) || []).map(Number)), 500); });
+  $("#routeIn").addEventListener("keydown", e => { e.stopPropagation(); if(e.key === "Enter") e.target.blur(); });
+  $("#routeIn").addEventListener("blur", () => { clearTimeout(rT); saveRoute(($("#routeIn").value.match(/\d+/g) || []).map(Number)); drawRoute(); });
+}
+$("#routeAdd").onclick = () => { const r = (R.route || []).slice(); r.push(R.page); saveRoute(r); drawJump(); };
+$("#routeClr").onclick = () => { saveRoute([]); drawJump(); };
+$("#routeUse").onchange = e => { R.noRoute = !e.target.checked; if(routeOn()){ const i = R.route.indexOf(R.page); R.ri = i < 0 ? 0 : i; } updatePgno(); muteWarn(); };
 $("#jumpL").onclick = () => { if(R.doc){ R.page = R.doc.numPages; R.half = false; renderView(SET.fit === "width" ? "bottom" : "top"); } };
 $("#rAnnot").onclick = () => setAnnot(!R.annot);
 $("#sNext").onclick = () => { if(R.idx < R.ids.length - 1) loadScore(R.idx + 1, 1); };
@@ -2184,7 +2256,7 @@ function drawTools(){
     '<button class="tb" type="button" data-act="redo" aria-label="Opnieuw"' + (R.redo.length ? "" : " disabled") + ">" + ICON.redo + "</button>" +
     '<button class="tb clr" type="button" data-act="clear" style="width:auto;padding:0 12px;font-size:14px">Wis pagina</button>' +
     '<button class="done" type="button" data-act="done">Klaar</button>';
-  $("#stamps").innerHTML = STAMPS.map(s => '<button type="button" class="' + s[1] + '" data-stamp="' + esc(s[0]) + '" aria-pressed="' + (R.stamp === s[0]) + '">' + esc(s[0]) + "</button>").join("");
+  $("#stamps").innerHTML = STAMPS.map(s => s[0] === "|" ? '<span class="brk"></span>' : '<button type="button" class="' + s[1] + '" data-stamp="' + esc(s[0]) + '" aria-pressed="' + (R.stamp === s[0]) + '">' + esc(s[0]) + "</button>").join("");
 }
 $("#tools").addEventListener("click", e => {
   const b = e.target.closest("button"); if(!b) return;
@@ -2208,7 +2280,7 @@ async function loadMarks(p){
   if(!R.marks[p]){ const sid = R.score.id; const items = await Store.getMarks(sid, p); if(R.score && R.score.id === sid && !R.marks[p]) R.marks[p] = items; }
 }
 function queueSave(p){
-  clearTimeout(R.saveT[p]);
+  clearTimeout(R.saveT[p]); setTimeout(muteWarn, 0);
   R.saveT[p] = setTimeout(() => { delete R.saveT[p]; flushMarks(p); }, 700);
 }
 function flushMarks(p){ if(R.score && R.marks[p]) Store.setMarks(R.score.id, p, R.marks[p]); }
@@ -2294,6 +2366,7 @@ const DYN = new Set(["pp","p","mp","mf","f","ff","sfz","cresc.","dim."]);
 function textFont(it, W){ const size = it.z / 1000 * W; return (DYN.has(it.s) ? "italic bold " : "") + size + 'px "Times New Roman", "Liberation Serif", Georgia, serif'; }
 function drawText(ctx, it, W, H){
   ctx.save(); ctx.font = textFont(it, W); ctx.fillStyle = it.c; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  if(MUTE_ST.has(it.s)){ const w = ctx.measureText(it.s).width, h = it.z / 1000 * W, x = it.x / 10000 * W, y = it.y / 10000 * H, pad = h * .3; ctx.strokeStyle = it.c; ctx.lineWidth = Math.max(1.5, h * .08); ctx.strokeRect(x - w / 2 - pad, y - h * .62, w + pad * 2, h * 1.24); }
   ctx.fillText(it.s, it.x / 10000 * W, it.y / 10000 * H); ctx.restore();
 }
 function textBox(it, v){
